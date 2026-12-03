@@ -169,6 +169,7 @@ function Vault.CreateWindow(options)
     local origin, offset, mouse = V(0, 0), V(0, 0), V(0, 0)
     local scale = 1
     local pools, used, hitRegions, connections = {}, {}, {}, {}
+    local rowOpacity = 1
     local order, logoPng = 0, options.LogoPng
     local tabs, controls, callbacks = {}, {}, {}
     local selectedTab = 1
@@ -195,7 +196,7 @@ function Vault.CreateWindow(options)
         order += 1
         object.ZIndex = order
         object.Color = color
-        object.Transparency = opacity or 1
+        object.Transparency = (opacity or 1) * rowOpacity
         return object
     end
 
@@ -956,7 +957,12 @@ function Vault.CreateWindow(options)
         local row = y + 46
         for _, control in ipairs(card.Controls) do
             local height = controlHeight(control)
-            if row >= 69 and row + height <= 629 then drawControl(control, x + 20, row, w - 40, dt) end
+            if row >= 69 and row + height <= 629 then
+                local clearance = math.min(row - 69, 629 - row - height)
+                rowOpacity = math.clamp(clearance / 16, 0, 1)
+                if rowOpacity > 0 then drawControl(control, x + 20, row, w - 40, dt) end
+                rowOpacity = 1
+            end
             row += height
         end
     end
