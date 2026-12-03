@@ -498,7 +498,7 @@ function Vault.CreateWindow(options)
 
     function window:AddTab(name, configuration)
         configuration = configuration or {}
-        local tab = {Name = name, Icon = configuration.Icon or 4, Cards = {}, Scroll = 0}
+        local tab = {Name = name, Icon = configuration.Icon or 4, Cards = {}, Scroll = 0, ScrollTarget = 0}
         function tab:AddCard(title, layout)
             layout = layout or {}
             local card = {Title = title, Controls = {}, Icon = layout.Icon, X = layout.X, Y = layout.Y,
@@ -973,6 +973,7 @@ function Vault.CreateWindow(options)
             capture = function()
                 local ratio = math.clamp((mouse.Y - y - thumbHeight / 2) / travel, 0, 1)
                 tab.Scroll = ratio * limit
+                tab.ScrollTarget = tab.Scroll
             end
             capture()
         end)
@@ -1043,7 +1044,15 @@ function Vault.CreateWindow(options)
             local tab = tabs[selectedTab]
             if tab then
                 local layout, bottom = layoutCards(tab)
-                tab.Scroll = math.clamp(tab.Scroll, 0, bottom - 629)
+                local limit = bottom - 629
+                tab.ScrollTarget = math.clamp(tab.ScrollTarget, 0, limit)
+                tab.Scroll = math.clamp(tab.Scroll, 0, limit)
+                local remaining = tab.ScrollTarget - tab.Scroll
+                if math.abs(remaining) < 0.5 then
+                    tab.Scroll = tab.ScrollTarget
+                elseif dt > 0 then
+                    tab.Scroll += remaining * (1 - math.exp(-dt * 20))
+                end
                 for index, card in ipairs(tab.Cards) do drawCard(card, layout[index], tab.Scroll, dt) end
                 drawScrollbar(tab, bottom)
             end
@@ -1199,7 +1208,7 @@ function Vault.CreateWindow(options)
         local tab = tabs[selectedTab]
         if tab then
             local _, bottom = layoutCards(tab)
-            tab.Scroll = math.clamp(tab.Scroll - math.clamp(delta, -1, 1) * 56, 0, bottom - 629)
+            tab.ScrollTarget = math.clamp(tab.ScrollTarget - math.clamp(delta, -1, 1) * 56, 0, bottom - 629)
         end
         return sink
     end
