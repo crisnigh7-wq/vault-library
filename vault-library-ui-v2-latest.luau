@@ -260,7 +260,8 @@ function Vault.CreateWindow(options)
         if C.outline then object.OutlineColor = C.outline end
         local width = object.TextBounds.X / scale
         local adjustment = align == "right" and width or align == "center" and width / 2 or 0
-        object.Position = screen(x - adjustment, y)
+        local textPosition = screen(x - adjustment, y)
+        object.Position = V(math.round(textPosition.X), math.round(textPosition.Y))
         return width
     end
 
