@@ -175,6 +175,7 @@ function Vault.CreateWindow(options)
     local mounted, destroyed, visible = false, false, true
     local popup, picker, capture, listening, typing
     local menuKey = "Insert"
+    local pressedMenuKey
     local themeIndex = table.find(themeNames, "Crimson") or 1
     local window = {}
     local function draw(kind, color, opacity)
@@ -195,7 +196,6 @@ function Vault.CreateWindow(options)
         object.ZIndex = order
         object.Color = color
         object.Transparency = opacity or 1
-        object.Visible = true
         return object
     end
 
@@ -1028,7 +1028,11 @@ function Vault.CreateWindow(options)
             if picker then renderPicker(picker.Control) elseif popup then renderMenu() end
         end
         for kind, pool in pairs(pools) do
-            for index = (used[kind] or 0) + 1, #pool do pool[index].Visible = false end
+            local count = used[kind] or 0
+            for index, object in ipairs(pool) do
+                local shouldShow = index <= count
+                if object.Visible ~= shouldShow then object.Visible = shouldShow end
+            end
         end
     end
 
@@ -1054,7 +1058,7 @@ function Vault.CreateWindow(options)
     function window:SetVisible(state)
         visible = state == true
         popup, picker, capture, listening, typing = nil, nil, nil, nil, nil
-        if mounted then render(0) end
+        -- Let the next render step publish the complete visibility change.
     end
 
     local function inputBegan(input, processed)
@@ -1096,7 +1100,11 @@ function Vault.CreateWindow(options)
                 end
             elseif not Input:GetFocusedTextBox() then
                 if key == menuKey then
-                    window:SetVisible(not visible)
+                    if not pressedMenuKey then
+                        pressedMenuKey = key
+                        window:SetVisible(not visible)
+                    end
+                    return
                 elseif not processed then
                     for _, control in pairs(controls) do
                         if control.Kind == "keybind" and control.Value.Key == key then
@@ -1137,6 +1145,7 @@ function Vault.CreateWindow(options)
             capture = nil
             if picker then picker.drag = nil end
         elseif input.UserInputType == Enum.UserInputType.Keyboard then
+            if input.KeyCode.Name == pressedMenuKey then pressedMenuKey = nil end
             for _, control in pairs(controls) do
                 if control.Kind == "keybind" and control.Held and control.Value.Key == input.KeyCode.Name then
                     control.Held = false
@@ -1169,6 +1178,7 @@ function Vault.CreateWindow(options)
         ContextActionService:BindActionAtPriority("VaultWheel", wheelAction, false, 3000, Enum.UserInputType.MouseWheel)
         table.insert(connections, Input.WindowFocusReleased:Connect(function()
             releaseKeys()
+            pressedMenuKey = nil
             capture, listening = nil, nil
             if picker then picker.drag = nil end
         end))
@@ -1208,3 +1218,4 @@ function Vault.CreateWindow(options)
 end
 
 return Vault
+
