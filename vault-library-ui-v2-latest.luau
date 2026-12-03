@@ -174,7 +174,7 @@ function Vault.CreateWindow(options)
     local mounted, destroyed, visible = false, false, true
     local popup, picker, capture, listening, typing
     local menuKey = "Insert"
-    local themeIndex = 1
+    local themeIndex = table.find(themeNames, "Crimson") or 1
     local window = {}
     local function draw(kind, color, opacity)
         local pool = pools[kind]
@@ -425,7 +425,7 @@ function Vault.CreateWindow(options)
     local function addControl(card, kind, settings)
         settings = settings or {}
         local control = {Kind = kind, Name = settings.Name or settings.Id or kind, Id = settings.Id,
-            Callback = settings.Callback, Persist = settings.Persist ~= false}
+            Callback = settings.Callback, Persist = settings.Persist ~= false, EmptyText = settings.EmptyText}
         if kind ~= "button" and kind ~= "menukey" then
             assert(type(control.Id) == "string" and control.Id ~= "", "Vault controls require an Id")
             assert(not controls[control.Id], "Duplicate Vault control Id: " .. control.Id)
@@ -443,7 +443,7 @@ function Vault.CreateWindow(options)
         elseif kind == "theme" then
             control.Choices = {}
             for _, index in ipairs(themeOrder) do table.insert(control.Choices, themeNames[index]) end
-            default = default or "Vault Gold"
+            default = default or themeNames[themeIndex]
         elseif kind == "keybind" then
             default = default or {Key = "", Mode = "Toggle"}
         elseif kind == "color" then
@@ -555,6 +555,59 @@ function Vault.CreateWindow(options)
         profiles = updated
         return true
     end
+    -- Read old Vault files only until the new profile store exists.
+    function window:ImportLegacyProfiles(paths, convert)
+        if not canPersist then return true end
+        local ok, result = pcall(function()
+            if isfile(configPath) then return {} end
+            local http = game:GetService("HttpService")
+            for _, path in ipairs(paths) do
+                if isfile(path) then
+                    local entries = http:JSONDecode(readfile(path))
+                    assert(type(entries) == "table", "Invalid legacy configs")
+                    local imported = {}
+                    for index, entry in ipairs(entries) do
+                        if type(entry) == "table" then
+                            local name = entry.name
+                            if type(name) ~= "string" or #name > 32 or not name:match("^[%w _%-]*%w[%w _%-]*$") then
+                                name = "Config " .. index
+                            end
+                            local base, suffix = name, 2
+                            while imported[name] do
+                                local postfix = "-" .. suffix
+                                name = base:sub(1, 32 - #postfix) .. postfix
+                                suffix += 1
+                            end
+                            local snapshot = convert(type(entry.settings) == "table" and entry.settings or entry)
+                            if snapshot then imported[name] = snapshot end
+                        end
+                    end
+                    return imported
+                end
+            end
+            return {}
+        end)
+        if not ok then return false, "Could not import older Vault configs." end
+        if next(result) then return writeProfiles(result) end
+        return true
+    end
+
+    function window:ConvertLegacyValues(settings)
+        local snapshot = {MenuKey = settings.menu_key, Controls = {}}
+        for id, control in pairs(controls) do
+            local value = settings[id]
+            if type(value) == "number" and control.Kind == "theme" then
+                value = themeNames[value]
+            elseif type(value) == "number" and control.Kind == "dropdown" then
+                value = control.Choices[value]
+            end
+            if control.Persist and value ~= nil then
+                snapshot.Controls[id] = normalize(control, value)
+            end
+        end
+        return snapshot
+    end
+
     function window:ListConfigs()
         local data, message = readProfiles()
         local list = {}
@@ -624,7 +677,7 @@ function Vault.CreateWindow(options)
 
     local function chooser(control, items, value, x, y, w, update)
         panel(x, y, w, 32, 5, C.control, C.controlBorder)
-        label(value == "" and "Select..." or value, x + 10, y + 7, 15, C.white)
+        label(value == "" and (control.EmptyText or "Select...") or value, x + 10, y + 7, 15, C.white)
         label("v", x + w - 12, y + 7, 14, C.muted, "right")
         region(x, y, w, 32, function()
             if #items == 0 then return end
