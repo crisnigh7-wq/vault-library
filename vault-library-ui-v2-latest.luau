@@ -1143,7 +1143,7 @@ function Vault.CreateWindow(options)
         if not visible or popup or picker or input.UserInputType ~= Enum.UserInputType.MouseWheel then return end
         local pos = (Input:GetMouseLocation() - origin) / scale
         local tab = tabs[selectedTab]
-        if not tab or pos.X < 72 or pos.Y < 69 or pos.Y > 629 then return end
+        if not tab or pos.X < 72 or pos.X > WIDTH or pos.Y < 69 or pos.Y > 629 then return end
         local _, bottom = layoutCards(tab)
         tab.Scroll = math.clamp(tab.Scroll - input.Position.Z * 56, 0, bottom - 629)
     end
