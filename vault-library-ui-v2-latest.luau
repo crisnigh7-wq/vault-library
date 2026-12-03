@@ -5,6 +5,7 @@ function Vault.CreateWindow(options)
     options = options or {}
     local Input = game:GetService("UserInputService")
     local RunService = game:GetService("RunService")
+    local ContextActionService = game:GetService("ContextActionService")
     local V, RGB = Vector2.new, Color3.fromRGB
     local DEFAULT_PALETTE = {
         background = RGB(20, 22, 25),
@@ -1144,13 +1145,20 @@ function Vault.CreateWindow(options)
             end
         end
     end
-    local function inputChanged(input)
-        if not visible or popup or picker or input.UserInputType ~= Enum.UserInputType.MouseWheel then return end
+    -- Mouse wheel via ContextActionService so we can SINK it over the panel
+    -- (stops the Roblox camera from zooming while scrolling the menu). Pass elsewhere.
+    local function wheelAction(_, _, input)
+        if destroyed or not visible or popup or picker then return Enum.ContextActionResult.Pass end
         local pos = (Input:GetMouseLocation() - origin) / scale
+        if pos.X < 0 or pos.X > WIDTH or pos.Y < 0 or pos.Y > HEIGHT then
+            return Enum.ContextActionResult.Pass
+        end
         local tab = tabs[selectedTab]
-        if not tab or pos.X < 72 or pos.X > WIDTH or pos.Y < 69 or pos.Y > 629 then return end
-        local _, bottom = layoutCards(tab)
-        tab.Scroll = math.clamp(tab.Scroll - input.Position.Z * 56, 0, bottom - 629)
+        if tab and pos.X >= 72 and pos.Y >= 69 and pos.Y <= 629 then
+            local _, bottom = layoutCards(tab)
+            tab.Scroll = math.clamp(tab.Scroll - input.Position.Z * 56, 0, bottom - 629)
+        end
+        return Enum.ContextActionResult.Sink
     end
     function window:Mount()
         assert(not destroyed, "This Vault window was destroyed")
@@ -1158,7 +1166,7 @@ function Vault.CreateWindow(options)
         mounted = true
         table.insert(connections, Input.InputBegan:Connect(inputBegan))
         table.insert(connections, Input.InputEnded:Connect(inputEnded))
-        table.insert(connections, Input.InputChanged:Connect(inputChanged))
+        ContextActionService:BindActionAtPriority("VaultWheel", wheelAction, false, 3000, Enum.UserInputType.MouseWheel)
         table.insert(connections, Input.WindowFocusReleased:Connect(function()
             releaseKeys()
             capture, listening = nil, nil
@@ -1184,6 +1192,7 @@ function Vault.CreateWindow(options)
     function window:Destroy()
         if destroyed then return end
         destroyed = true
+        pcall(function() ContextActionService:UnbindAction("VaultWheel") end)
         for _, connection in ipairs(connections) do connection:Disconnect() end
         for _, pool in pairs(pools) do
             for _, object in ipairs(pool) do object:Remove() end
