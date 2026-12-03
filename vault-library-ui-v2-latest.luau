@@ -961,6 +961,23 @@ function Vault.CreateWindow(options)
         end
     end
 
+    local function drawScrollbar(tab, bottom)
+        local limit = bottom - 629
+        if limit <= 0 then return end
+        local x, y, height = 928, 76, 546
+        local thumbHeight = math.max(34, height * 560 / (limit + 560))
+        local travel = height - thumbHeight
+        rounded(x, y, 5, height, 2.5, C.track)
+        rounded(x, y + travel * tab.Scroll / limit, 5, thumbHeight, 2.5, C.bright)
+        region(x - 4, y, 13, height, function()
+            capture = function()
+                local ratio = math.clamp((mouse.Y - y - thumbHeight / 2) / travel, 0, 1)
+                tab.Scroll = ratio * limit
+            end
+            capture()
+        end)
+    end
+
     local fps = 60
     local function render(dt)
         if destroyed then return end
@@ -1010,7 +1027,6 @@ function Vault.CreateWindow(options)
                 icon(tab.Icon, 36, y, selected and C.bright or C.muted, 1)
                 region(0, y - spacing / 2, 72, spacing, function() selectedTab = index end)
                 if hit(0, y - spacing / 2, 72, spacing) then
-                    label(tab.Name, 82, 40, 12, C.muted)
                     hoveredTab = tab.Name
                 end
             end
@@ -1026,13 +1042,14 @@ function Vault.CreateWindow(options)
             end)
             local tab = tabs[selectedTab]
             if tab then
-                local layout = layoutCards(tab)
+                local layout, bottom = layoutCards(tab)
+                tab.Scroll = math.clamp(tab.Scroll, 0, bottom - 629)
                 for index, card in ipairs(tab.Cards) do drawCard(card, layout[index], tab.Scroll, dt) end
+                drawScrollbar(tab, bottom)
             end
             square(73, 634, 866, 35, C.footer)
             label(storageError or (canPersist and "Local configs" or "Session configs"), 94, 645, 13, C.label)
             label(string.format("%.0f FPS     %s to hide", fps, menuKey), 920, 645, 13, C.muted, "right")
-            if picker then renderPicker(picker.Control) elseif popup then renderMenu() end
             if picker then
                 renderPicker(picker.Control)
             elseif popup then
@@ -1170,18 +1187,21 @@ function Vault.CreateWindow(options)
     end
     -- Mouse wheel via ContextActionService so we can SINK it over the panel
     -- (stops the Roblox camera from zooming while scrolling the menu). Pass elsewhere.
-    local function wheelAction(_, _, input)
-        if destroyed or not visible or popup or picker then return Enum.ContextActionResult.Pass end
+    local function wheelAction(_, state, input)
+        local pass, sink = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
+        if destroyed or not visible or popup or picker then return pass end
         local pos = (Input:GetMouseLocation() - origin) / scale
-        if pos.X < 0 or pos.X > WIDTH or pos.Y < 0 or pos.Y > HEIGHT then
-            return Enum.ContextActionResult.Pass
-        end
+        if pos.X < 72 or pos.X > WIDTH or pos.Y < 69 or pos.Y > 629 then return pass end
+        if options.WheelScroll == false or capture then return sink end
+        if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then return sink end
+        local delta = input.Position.Z
+        if delta == 0 or delta ~= delta then return sink end
         local tab = tabs[selectedTab]
-        if tab and pos.X >= 72 and pos.Y >= 69 and pos.Y <= 629 then
+        if tab then
             local _, bottom = layoutCards(tab)
-            tab.Scroll = math.clamp(tab.Scroll - input.Position.Z * 56, 0, bottom - 629)
+            tab.Scroll = math.clamp(tab.Scroll - math.clamp(delta, -1, 1) * 56, 0, bottom - 629)
         end
-        return Enum.ContextActionResult.Sink
+        return sink
     end
     function window:Mount()
         assert(not destroyed, "This Vault window was destroyed")
@@ -1232,3 +1252,4 @@ function Vault.CreateWindow(options)
 end
 
 return Vault
+
