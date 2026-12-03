@@ -170,6 +170,9 @@ function Vault.CreateWindow(options)
     local scale = 1
     local pools, used, hitRegions, connections = {}, {}, {}, {}
     local rowOpacity = 1
+    local windowScope = {}
+    local drawingScope = windowScope
+    local scopedPools = {}
     local order, logoPng = 0, options.LogoPng
     local tabs, controls, callbacks = {}, {}, {}
     local selectedTab = 1
@@ -180,13 +183,19 @@ function Vault.CreateWindow(options)
     local themeIndex = table.find(themeNames, "Crimson") or 1
     local window = {}
     local function draw(kind, color, opacity)
-        local pool = pools[kind]
+        local byType = scopedPools[drawingScope]
+        if not byType then
+            byType = {}
+            scopedPools[drawingScope] = byType
+        end
+        local pool = byType[kind]
         if not pool then
             pool = {}
-            pools[kind] = pool
+            byType[kind] = pool
+            table.insert(pools, pool)
         end
-        local index = (used[kind] or 0) + 1
-        used[kind] = index
+        local index = (used[pool] or 0) + 1
+        used[pool] = index
         local object = pool[index]
         if not object then
             object = Drawing.new(kind)
@@ -949,6 +958,7 @@ function Vault.CreateWindow(options)
         if y >= 629 or y + h <= 69 then return end
         local top, bottom = math.max(69, y), math.min(629, y + h)
         if bottom - top < 4 then return end
+        drawingScope = card
         panel(x, top, w, bottom - top, math.min(10, (bottom - top) / 2), C.card, C.border)
         if y >= 69 then
             rounded(x + 20, y + 18, 3, 15, 1.5, C.gold)
@@ -961,11 +971,15 @@ function Vault.CreateWindow(options)
             if row >= 69 and row + height <= 629 then
                 local clearance = math.min(row - 69, 629 - row - height)
                 rowOpacity = math.clamp(clearance / 16, 0, 1)
-                if rowOpacity > 0 then drawControl(control, x + 20, row, w - 40, dt) end
+                if rowOpacity > 0 then
+                    drawingScope = control
+                    drawControl(control, x + 20, row, w - 40, dt)
+                end
                 rowOpacity = 1
             end
             row += height
         end
+        drawingScope = windowScope
     end
 
     local function drawScrollbar(tab, bottom)
@@ -1074,8 +1088,8 @@ function Vault.CreateWindow(options)
                 label(hoveredTab, 82, 40, 12, C.muted)
             end
         end
-        for kind, pool in pairs(pools) do
-            local count = used[kind] or 0
+        for _, pool in ipairs(pools) do
+            local count = used[pool] or 0
             for index, object in ipairs(pool) do
                 local shouldShow = index <= count
                 if object.Visible ~= shouldShow then object.Visible = shouldShow end
@@ -1258,6 +1272,8 @@ function Vault.CreateWindow(options)
             for _, object in ipairs(pool) do object:Remove() end
         end
         table.clear(pools)
+        table.clear(scopedPools)
+        table.clear(used)
         table.clear(connections)
         table.clear(callbacks)
         table.clear(hitRegions)
