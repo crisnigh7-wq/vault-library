@@ -978,6 +978,11 @@ function Vault.CreateWindow(options)
                 mouse = (cursor - origin) / scale
             end
             updateOrigin()
+            if dt > 0 and (capture or (picker and picker.drag))
+                and not Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+                capture = nil
+                if picker then picker.drag = nil end
+            end
             if capture then capture() updateOrigin() end
             C = palettes[themeIndex]
             if dt > 0 then fps += (1 / dt - fps) * math.min(1, dt * 5) end
@@ -994,6 +999,7 @@ function Vault.CreateWindow(options)
                 path({V(24, 28), V(36, 49), V(48, 28)}, C.bright, 3)
             end
             local spacing = math.min(52, 510 / math.max(1, #tabs))
+            local hoveredTab
             for index, tab in ipairs(tabs) do
                 local y = 108 + (index - 1) * spacing
                 local selected = index == selectedTab
@@ -1005,6 +1011,7 @@ function Vault.CreateWindow(options)
                 region(0, y - spacing / 2, 72, spacing, function() selectedTab = index end)
                 if hit(0, y - spacing / 2, 72, spacing) then
                     label(tab.Name, 82, 40, 12, C.muted)
+                    hoveredTab = tab.Name
                 end
             end
             local titleWidth = label(options.Title or "VAULT", 94, 16, 22, C.white)
@@ -1026,6 +1033,13 @@ function Vault.CreateWindow(options)
             label(storageError or (canPersist and "Local configs" or "Session configs"), 94, 645, 13, C.label)
             label(string.format("%.0f FPS     %s to hide", fps, menuKey), 920, 645, 13, C.muted, "right")
             if picker then renderPicker(picker.Control) elseif popup then renderMenu() end
+            if picker then
+                renderPicker(picker.Control)
+            elseif popup then
+                renderMenu()
+            elseif hoveredTab then
+                label(hoveredTab, 82, 40, 12, C.muted)
+            end
         end
         for kind, pool in pairs(pools) do
             local count = used[kind] or 0
@@ -1218,4 +1232,3 @@ function Vault.CreateWindow(options)
 end
 
 return Vault
-
