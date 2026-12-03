@@ -306,6 +306,11 @@ function Vault.CreateWindow(options)
             path({top, right, point(8, 4.5), bottom, point(-8, 4.5), left}, color, width, alpha, true)
             path({left, center, right}, color, width, alpha)
             path({center, bottom}, color, width, alpha)
+        elseif kind == "toolbox" then
+            path({point(-9, -3), point(9, -3), point(9, 7), point(-9, 7)}, color, width, alpha, true)
+            path({point(-4, -3), point(-4, -7), point(4, -7), point(4, -3)}, color, width, alpha)
+            path({point(-9, 1), point(9, 1)}, color, width, alpha)
+            path({point(-2, 1), point(-2, 3), point(2, 3), point(2, 1)}, color, width, alpha)
         elseif kind == "keyboard" then
             path({point(-11, -6), point(11, -6), point(11, 6), point(-11, 6)}, color, width, alpha, true)
             for column = 0, 3 do
