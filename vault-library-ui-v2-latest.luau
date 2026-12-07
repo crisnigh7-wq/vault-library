@@ -180,6 +180,11 @@ function Vault.CreateWindow(options)
     local popup, picker, capture, listening, typing
     local menuKey = "Insert"
     local pressedMenuKey
+    -- FreeMouse: while the menu is visible, unlock + show the cursor so you can click the panel
+    -- in FPS / mouse-locked games WITHOUT pressing Esc or Tab. Restored when the menu hides or
+    -- the window is destroyed. Disable per-window with CreateWindow{ FreeMouse = false }.
+    local freeMouse = options.FreeMouse ~= false
+    local savedMouseBehavior, savedMouseIcon, mouseFreed
     local themeIndex = table.find(themeNames, "Crimson") or 1
     local window = {}
     local function draw(kind, color, opacity)
@@ -1008,6 +1013,20 @@ function Vault.CreateWindow(options)
         order = 0
         local camera = workspace.CurrentCamera
         if visible and camera then
+            if freeMouse then
+                -- this runs inside RenderStepped (after the camera's lock), so it wins each frame
+                if not mouseFreed then
+                    savedMouseBehavior = Input.MouseBehavior
+                    savedMouseIcon = Input.MouseIconEnabled
+                    mouseFreed = true
+                end
+                if Input.MouseBehavior ~= Enum.MouseBehavior.Default then
+                    pcall(function() Input.MouseBehavior = Enum.MouseBehavior.Default end)
+                end
+                if not Input.MouseIconEnabled then
+                    pcall(function() Input.MouseIconEnabled = true end)
+                end
+            end
             local viewport = camera.ViewportSize
             scale = math.max(0.01, math.min(1, viewport.X / (WIDTH + 16), viewport.Y / (HEIGHT + 16)))
             local cursor = Input:GetMouseLocation()
@@ -1119,6 +1138,13 @@ function Vault.CreateWindow(options)
     function window:SetVisible(state)
         visible = state == true
         popup, picker, capture, listening, typing = nil, nil, nil, nil, nil
+        if not visible and mouseFreed then
+            pcall(function()
+                if savedMouseBehavior then Input.MouseBehavior = savedMouseBehavior end
+                if savedMouseIcon ~= nil then Input.MouseIconEnabled = savedMouseIcon end
+            end)
+            mouseFreed = false
+        end
         -- Let the next render step publish the complete visibility change.
     end
 
@@ -1266,6 +1292,13 @@ function Vault.CreateWindow(options)
     function window:Destroy()
         if destroyed then return end
         destroyed = true
+        if mouseFreed then
+            pcall(function()
+                if savedMouseBehavior then Input.MouseBehavior = savedMouseBehavior end
+                if savedMouseIcon ~= nil then Input.MouseIconEnabled = savedMouseIcon end
+            end)
+            mouseFreed = false
+        end
         pcall(function() ContextActionService:UnbindAction("VaultWheel") end)
         for _, connection in ipairs(connections) do connection:Disconnect() end
         for _, pool in pairs(pools) do
@@ -1284,4 +1317,3 @@ function Vault.CreateWindow(options)
 end
 
 return Vault
-
