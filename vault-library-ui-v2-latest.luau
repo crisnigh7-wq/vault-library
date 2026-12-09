@@ -328,6 +328,13 @@ function Vault.CreateWindow(options)
             path({point(-4, -3), point(-4, -7), point(4, -7), point(4, -3)}, color, width, alpha)
             path({point(-9, 1), point(9, 1)}, color, width, alpha)
             path({point(-2, 1), point(-2, 3), point(2, 3), point(2, 1)}, color, width, alpha)
+        elseif kind == "sprout" then
+            path({point(0, 8), point(0, -1)}, color, width, alpha)
+            curve(point(0, 0), point(-9, 0), point(-9, -7), color, width, alpha)
+            curve(point(-9, -7), point(0, -7), point(0, 0), color, width, alpha)
+            curve(point(0, 0), point(9, 0), point(9, -8), color, width, alpha)
+            curve(point(9, -8), point(0, -8), point(0, 0), color, width, alpha)
+            path({point(-6, 8), point(6, 8)}, color, width, alpha)
         elseif kind == "keyboard" then
             path({point(-11, -6), point(11, -6), point(11, 6), point(-11, 6)}, color, width, alpha, true)
             for column = 0, 3 do
@@ -1317,3 +1324,4 @@ function Vault.CreateWindow(options)
 end
 
 return Vault
+
